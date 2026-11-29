@@ -493,4 +493,14 @@ class QuestionExplanationTest extends TestCase
             return $context['question'] === 'If \\(a<b \\text{ and } c>d\\), compare $$x<y$$ and $z>w$.';
         });
     }
+
+    public function test_to_tiptap_html_handles_zero_math_values_without_undefined_key(): void
+    {
+        $service = app(\App\Http\Services\QuestionExplanationService::class);
+
+        $this->assertSame(
+            '<p>The value is <span data-type="inline-math" data-latex="0"></span>, block <div data-type="block-math" data-latex="0"></div>, and dollar <div data-type="block-math" data-latex="0"></div>.</p>',
+            $service->toTiptapHtml('The value is \\(0\\), block \\[0\\], and dollar $$0$$.')
+        );
+    }
 }

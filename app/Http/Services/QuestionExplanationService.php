@@ -495,8 +495,12 @@ PROMPT;
             $lineWithTokens = preg_replace_callback(
                 '/\\\\\[([\s\S]+?)\\\\\]|\\\\\(([\s\S]+?)\\\\\)|\$\$([\s\S]+?)\$\$|(?<!\\\\)\$([^\r\n$]+?)(?<!\\\\)\$/u',
                 function ($matches) use (&$tokens, $prefix) {
-                    $isBlock = ! empty($matches[1]) || ! empty($matches[3]);
-                    $latex = ! empty($matches[1]) ? $matches[1] : (! empty($matches[2]) ? $matches[2] : (! empty($matches[3]) ? $matches[3] : $matches[4]));
+                    $isBlock = ($matches[1] ?? '') !== '' || ($matches[3] ?? '') !== '';
+                    $latex = ($matches[1] ?? '') !== ''
+                        ? $matches[1]
+                        : (($matches[2] ?? '') !== ''
+                            ? $matches[2]
+                            : (($matches[3] ?? '') !== '' ? $matches[3] : ($matches[4] ?? '')));
                     $cleanLatex = trim($latex);
                     $escapedLatex = htmlspecialchars($cleanLatex, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
