@@ -68,6 +68,8 @@ use App\Http\Controllers\LegacyPastPaperController;
 use App\Http\Controllers\TstPastPaperController;
 use App\Http\Controllers\ContactInquiryController;
 use App\Http\Controllers\Admin\AdminContactInquiryController;
+use App\Http\Controllers\Admin\TutorialCategoryController;
+use App\Http\Controllers\Admin\TutorialController;
 use App\Http\Middleware\CheckFrontendApiKey;
 
 /*
@@ -517,6 +519,26 @@ Route::prefix('admin/auth')->group(function () {
             Route::post('/scenario-groups/activate', [QuestionsController::class, 'activateQuestionScenarioGroup'])->middleware('permission:questions.activate');
         });
 
+        Route::prefix('tutorials')->group(function () {
+            Route::get('/', [TutorialController::class, 'index'])->middleware('permission:tutorials.view');
+            Route::get('/{id}', [TutorialController::class, 'show'])->whereNumber('id')->middleware('permission:tutorials.view');
+            Route::post('/', [TutorialController::class, 'store'])->middleware('permission:tutorials.create');
+            Route::put('/{id}', [TutorialController::class, 'update'])->whereNumber('id')->middleware('permission:tutorials.update');
+            Route::patch('/{id}/publish', [TutorialController::class, 'togglePublish'])->whereNumber('id')->middleware('permission:tutorials.publish');
+            Route::patch('/{id}/featured', [TutorialController::class, 'toggleFeatured'])->whereNumber('id')->middleware('permission:tutorials.update');
+            Route::patch('/{id}/order', [TutorialController::class, 'updateOrder'])->whereNumber('id')->middleware('permission:tutorials.update');
+            Route::delete('/{id}', [TutorialController::class, 'destroy'])->whereNumber('id')->middleware('permission:tutorials.delete');
+        });
+
+        Route::prefix('tutorial-categories')->group(function () {
+            Route::get('/', [TutorialCategoryController::class, 'index'])->middleware('permission:tutorial-categories.view');
+            Route::get('/active', [TutorialCategoryController::class, 'active'])->middleware('permission:tutorials.view,tutorial-categories.view');
+            Route::post('/', [TutorialCategoryController::class, 'store'])->middleware('permission:tutorial-categories.create');
+            Route::put('/{id}', [TutorialCategoryController::class, 'update'])->whereNumber('id')->middleware('permission:tutorial-categories.update');
+            Route::patch('/{id}/status', [TutorialCategoryController::class, 'toggleStatus'])->whereNumber('id')->middleware('permission:tutorial-categories.update');
+            Route::delete('/{id}', [TutorialCategoryController::class, 'destroy'])->whereNumber('id')->middleware('permission:tutorial-categories.delete');
+        });
+
         Route::prefix('offered-classes')->group(function () {
             Route::get('/all', [OfferedClassesController::class, 'getAllOfferedClassesForAdmin'])->middleware('permission:offered-classes.view');
             Route::get('/active', [OfferedClassesController::class, 'getActiveOfferedClassesForAdmin'])->middleware('permission:offered-classes.view');
@@ -811,6 +833,7 @@ Route::middleware(CheckFrontendApiKey::class)->group(function () {
     });
 
     Route::post('/contact/inquiry', [ContactInquiryController::class, 'submit']);
+    Route::get('/tutorials', [TutorialController::class, 'publicIndex']);
     
 
     //

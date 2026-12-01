@@ -170,6 +170,16 @@ class LmsPermissionsSeeder extends Seeder
             'questions.publish',
             'questions.archive',
 
+            'tutorials.view',
+            'tutorials.create',
+            'tutorials.update',
+            'tutorials.delete',
+            'tutorials.publish',
+            'tutorial-categories.view',
+            'tutorial-categories.create',
+            'tutorial-categories.update',
+            'tutorial-categories.delete',
+
             'model-papers.view',
             'model-papers.create',
             'model-papers.update',
