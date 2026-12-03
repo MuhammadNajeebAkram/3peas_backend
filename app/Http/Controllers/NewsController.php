@@ -1519,7 +1519,7 @@ class NewsController extends Controller
 
     private function managedUploadPrefix(): string
     {
-        $configuredPrefix = config('filesystems.disks.s3.prefix');
+        $configuredPrefix = config('filesystems.disks.s3.upload_prefix');
 
         if (!empty($configuredPrefix)) {
             return trim($configuredPrefix, '/');

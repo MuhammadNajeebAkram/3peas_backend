@@ -15,7 +15,7 @@ class AwsUploadService
      */
     protected function getEnvPrefix(): string
     {
-        $configuredPrefix = config('filesystems.disks.s3.prefix');
+        $configuredPrefix = config('filesystems.disks.s3.upload_prefix');
 
         if (!empty($configuredPrefix)) {
             return trim($configuredPrefix, '/');
@@ -121,9 +121,11 @@ class AwsUploadService
                 . '/'
                 . $fileName;
 
-            $uploadOptions = array_merge([
-                'ContentType' => $options['ContentType'] ?? $this->guessContentType($fileType),
-            ], $options);
+            $uploadOptions = array_merge($options, [
+                'ContentType' => !empty($options['ContentType'])
+                    ? $options['ContentType']
+                    : $this->guessContentType($fileType),
+            ]);
 
             ['url' => $url, 'headers' => $headers] = Storage::disk('s3')->temporaryUploadUrl(
                 $s3Key,
