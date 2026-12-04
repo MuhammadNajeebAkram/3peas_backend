@@ -2379,6 +2379,174 @@ class QuestionsController extends Controller
         }
     }
 
+    public function previewBulkDeleteQuestions(Request $request)
+    {
+        $validated = $request->validate([
+            'unit_id' => ['required', 'integer', 'exists:book_unit_tbl,id'],
+            'topic_id' => ['nullable', 'integer', 'exists:book_unit_topic_tbl,id'],
+            'delete_empty_topics' => ['nullable', 'boolean'],
+        ]);
+
+        $unitId = (int) $validated['unit_id'];
+        $topicId = !empty($validated['topic_id']) ? (int) $validated['topic_id'] : null;
+        $deleteEmptyTopics = $request->boolean('delete_empty_topics', true);
+
+        $analysis = $this->analyzeBulkDeleteScope($unitId, $topicId, $deleteEmptyTopics);
+
+        return response()->json(array_merge(['success' => true], $analysis));
+    }
+
+    public function bulkDeleteQuestions(Request $request)
+    {
+        $validated = $request->validate([
+            'unit_id' => ['required', 'integer', 'exists:book_unit_tbl,id'],
+            'topic_id' => ['nullable', 'integer', 'exists:book_unit_topic_tbl,id'],
+            'delete_empty_topics' => ['nullable', 'boolean'],
+        ]);
+
+        $unitId = (int) $validated['unit_id'];
+        $topicId = !empty($validated['topic_id']) ? (int) $validated['topic_id'] : null;
+        $deleteEmptyTopics = $request->boolean('delete_empty_topics', true);
+
+        $analysis = $this->analyzeBulkDeleteScope($unitId, $topicId, $deleteEmptyTopics);
+        if (!$analysis['can_delete']) {
+            return response()->json([
+                'success' => false,
+                'message' => $analysis['blocked_reason'],
+            ], 422);
+        }
+
+        if ($analysis['question_count'] === 0 && (!$deleteEmptyTopics || empty($analysis['topics_to_delete']))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No matching questions or empty topics found to delete.',
+            ], 422);
+        }
+
+        $questionIds = $analysis['question_ids'];
+        $scenarioGroupIds = $analysis['scenario_group_ids'];
+
+        DB::beginTransaction();
+        try {
+            $deletedQuestionsCount = 0;
+            if (!empty($questionIds)) {
+                DB::table('exam_question_board_tbl')->whereIn('question_id', $questionIds)->delete();
+                DB::table('exam_question_options_tbl')->whereIn('question_id', $questionIds)->delete();
+                DB::table('exam_answer_tbl')->whereIn('question_id', $questionIds)->delete();
+                $deletedQuestionsCount = DB::table('exam_question_tbl')->whereIn('id', $questionIds)->delete();
+            }
+
+            $deletedScenariosCount = 0;
+            if (!empty($scenarioGroupIds)) {
+                $deletedScenariosCount = DB::table('question_scenario_groups_tbl')
+                    ->whereIn('id', $scenarioGroupIds)
+                    ->whereNotExists(function ($query) {
+                        $query->select(DB::raw(1))
+                            ->from('exam_question_tbl')
+                            ->whereColumn('exam_question_tbl.scenario_group_id', 'question_scenario_groups_tbl.id');
+                    })
+                    ->delete();
+            }
+
+            $deletedTopicsCount = 0;
+            if ($deleteEmptyTopics) {
+                $topicQuery = DB::table('book_unit_topic_tbl')->where('unit_id', $unitId);
+                if ($topicId) {
+                    $topicQuery->where('id', $topicId);
+                }
+                $deletedTopicsCount = $topicQuery
+                    ->whereNotExists(function ($query) {
+                        $query->select(DB::raw(1))
+                            ->from('exam_question_tbl')
+                            ->whereColumn('exam_question_tbl.topic_id', 'book_unit_topic_tbl.id');
+                    })
+                    ->delete();
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Bulk delete completed: Removed {$deletedQuestionsCount} question(s)"
+                    . ($deletedScenariosCount > 0 ? ", {$deletedScenariosCount} scenario group(s)" : '')
+                    . ($deletedTopicsCount > 0 ? ", and {$deletedTopicsCount} empty topic(s)" : '')
+                    . '.',
+                'deleted_questions' => $deletedQuestionsCount,
+                'deleted_scenarios' => $deletedScenariosCount,
+                'deleted_topics' => $deletedTopicsCount,
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to bulk delete questions: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    private function analyzeBulkDeleteScope(int $unitId, ?int $topicId, bool $deleteEmptyTopics): array
+    {
+        $questionQuery = DB::table('exam_question_tbl')->where('unit_id', $unitId);
+        if ($topicId) {
+            $questionQuery->where('topic_id', $topicId);
+        }
+
+        $questionRows = $questionQuery->get(['id', 'scenario_group_id']);
+        $questionIds = $questionRows->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $scenarioGroupIds = $questionRows->pluck('scenario_group_id')->filter()->unique()->map(fn ($id) => (int) $id)->values()->all();
+
+        $inTestsCount = (!empty($questionIds) && Schema::hasTable('test_questions'))
+            ? (int) DB::table('test_questions')->whereIn('question_id', $questionIds)->distinct('question_id')->count('question_id')
+            : 0;
+
+        $inAttemptsCount = (!empty($questionIds) && Schema::hasTable('test_attempt_questions'))
+            ? (int) DB::table('test_attempt_questions')->whereIn('question_id', $questionIds)->distinct('question_id')->count('question_id')
+            : 0;
+
+        $blockedReason = null;
+        if ($inTestsCount > 0) {
+            $blockedReason = "Cannot bulk delete: {$inTestsCount} matching question(s) are already assigned to active tests.";
+        } elseif ($inAttemptsCount > 0) {
+            $blockedReason = "Cannot bulk delete: Students have already attempted {$inAttemptsCount} matching question(s).";
+        }
+
+        $topicsToDelete = [];
+        if ($deleteEmptyTopics) {
+            $topicQuery = DB::table('book_unit_topic_tbl')->where('unit_id', $unitId);
+            if ($topicId) {
+                $topicQuery->where('id', $topicId);
+            }
+            $topicsToDelete = $topicQuery
+                ->whereNotExists(function ($query) use ($questionIds) {
+                    $query->select(DB::raw(1))
+                        ->from('exam_question_tbl')
+                        ->whereColumn('exam_question_tbl.topic_id', 'book_unit_topic_tbl.id');
+                    if (!empty($questionIds)) {
+                        $query->whereNotIn('exam_question_tbl.id', $questionIds);
+                    }
+                })
+                ->orderBy('topic_no')
+                ->orderBy('id')
+                ->get(['id', 'topic_name'])
+                ->map(fn ($t) => ['id' => (int) $t->id, 'topic_name' => $t->topic_name])
+                ->values()
+                ->all();
+        }
+
+        return [
+            'can_delete' => $blockedReason === null,
+            'blocked_reason' => $blockedReason,
+            'question_count' => count($questionIds),
+            'scenario_group_count' => count($scenarioGroupIds),
+            'in_tests_count' => $inTestsCount,
+            'in_attempts_count' => $inAttemptsCount,
+            'topics_to_delete' => $topicsToDelete,
+            'question_ids' => $questionIds,
+            'scenario_group_ids' => $scenarioGroupIds,
+        ];
+    }
+
     public function updateQuestion(Request $request){
         try {
             $existingContext = $this->questionContextById($request->id);
