@@ -293,7 +293,7 @@ class SocialMediaStudioPhase4Test extends TestCase
             ->assertJsonPath('data.scheduled_timezone', 'Asia/Karachi');
 
         $post->refresh();
-        $this->assertSame('2027-01-15 14:00:00', $post->scheduled_at_utc->format('Y-m-d H:i:s'));
+        $this->assertSame('2027-01-15 14:00:00', $post->scheduled_at_utc->copy()->utc()->format('Y-m-d H:i:s'));
         $this->assertStringContainsString('+05:00', (string) $schedRes->json('data.scheduled_at_local'));
 
         // Separate FB & IG publication records created with pending status (never published)
@@ -321,10 +321,10 @@ class SocialMediaStudioPhase4Test extends TestCase
             ->assertOk();
 
         $post->refresh();
-        $this->assertSame('2027-01-20 15:00:00', $post->scheduled_at_utc->format('Y-m-d H:i:s'));
+        $this->assertSame('2027-01-20 15:00:00', $post->scheduled_at_utc->copy()->utc()->format('Y-m-d H:i:s'));
         $this->assertSame(
             '2027-01-20 15:00:00',
-            SocialPostPublication::where('social_post_id', $post->id)->first()->scheduled_at_utc->format('Y-m-d H:i:s')
+            SocialPostPublication::where('social_post_id', $post->id)->first()->scheduled_at_utc->copy()->utc()->format('Y-m-d H:i:s')
         );
 
         // Cancel scheduled post before publication
@@ -370,5 +370,31 @@ class SocialMediaStudioPhase4Test extends TestCase
                 'target_account_ids' => [$this->fbAccount->id],
             ])
             ->assertStatus(422);
+    }
+
+    public function test_schedule_preserves_exact_time_when_app_timezone_is_asia_karachi(): void
+    {
+        $prevTz = date_default_timezone_get();
+        config(['app.timezone' => 'Asia/Karachi']);
+        date_default_timezone_set('Asia/Karachi');
+
+        try {
+            $post = $this->createValidDraft();
+            $this->actingAs($this->approver)->postJson(self::BASE . "/posts/{$post->id}/approve")->assertOk();
+
+            $res = $this->actingAs($this->scheduler)
+                ->postJson(self::BASE . "/posts/{$post->id}/schedule", [
+                    'scheduled_at' => '2027-03-10 21:05:00',
+                    'scheduled_timezone' => 'Asia/Karachi',
+                    'target_account_ids' => [$this->fbAccount->id],
+                ])
+                ->assertOk();
+
+            $this->assertSame('2027-03-10T21:05:00+05:00', $res->json('data.scheduled_at_local'));
+            $this->assertSame('2027-03-10T16:05:00.000000Z', $res->json('data.scheduled_at_utc'));
+        } finally {
+            config(['app.timezone' => $prevTz]);
+            date_default_timezone_set($prevTz);
+        }
     }
 }

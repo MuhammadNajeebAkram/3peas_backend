@@ -565,7 +565,7 @@ class SocialMediaStudioService
 
         $timezone = $data['scheduled_timezone'] ?? 'Asia/Karachi';
         $scheduledUtc = !empty($data['scheduled_at'])
-            ? Carbon::parse($data['scheduled_at'], $timezone)->utc()
+            ? $this->toAppTimezone(Carbon::parse($data['scheduled_at'], $timezone))
             : null;
 
         return DB::transaction(function () use ($actor, $data, $timezone, $scheduledUtc) {
@@ -621,7 +621,7 @@ class SocialMediaStudioService
 
         $timezone = $data['scheduled_timezone'] ?? $post->scheduled_timezone ?? 'Asia/Karachi';
         $scheduledUtc = array_key_exists('scheduled_at', $data)
-            ? (!empty($data['scheduled_at']) ? Carbon::parse($data['scheduled_at'], $timezone)->utc() : null)
+            ? (!empty($data['scheduled_at']) ? $this->toAppTimezone(Carbon::parse($data['scheduled_at'], $timezone)) : null)
             : $post->scheduled_at_utc;
 
         return DB::transaction(function () use ($actor, $post, $data, $nextTemplateId, $nextFormat, $timezone, $scheduledUtc) {
@@ -1088,7 +1088,12 @@ class SocialMediaStudioService
             ]);
         }
 
-        return [$utcTime, $timezone];
+        return [$this->toAppTimezone($utcTime), $timezone];
+    }
+
+    private function toAppTimezone(Carbon $moment): Carbon
+    {
+        return $moment->copy()->setTimezone((string) config('app.timezone', 'UTC'));
     }
 
     private function syncScheduledPublications(SocialPost $post, Collection $accounts, Carbon $scheduledUtc): void

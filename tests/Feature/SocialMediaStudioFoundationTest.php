@@ -227,7 +227,7 @@ class SocialMediaStudioFoundationTest extends TestCase
 
         // Verify Asia/Karachi 14:30 converted to 09:30 UTC
         $post = SocialPost::with(['items', 'publications', 'template', 'creator'])->findOrFail($postId);
-        $this->assertSame('2026-12-10 09:30:00', $post->scheduled_at_utc->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-10 09:30:00', $post->scheduled_at_utc->copy()->utc()->format('Y-m-d H:i:s'));
 
         // Modifying Question Bank afterward does not alter the saved snapshot
         DB::table('exam_question_tbl')->where('id', 1)->update(['question' => 'Edited question in bank']);
