@@ -117,5 +117,22 @@ return [
     'frontend' => [
         'api_key' => env('FRONT_END_API_KEY'),
     ],
+    'meta' => [
+        'app_id' => env('META_APP_ID'),
+        'app_secret' => env('META_APP_SECRET'),
+        'graph_version' => env('META_GRAPH_API_VERSION', 'v27.0'),
+        'oauth_redirect_uri' => env('META_OAUTH_REDIRECT_URI'),
+        'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:4100'), '/'),
+        'oauth_scopes' => env(
+            'META_OAUTH_SCOPES',
+            'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish'
+        ),
+        'publishing_enabled' => filter_var(env('SOCIAL_STUDIO_PUBLISHING_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'ig_poll_attempts' => (int) env('META_IG_CONTAINER_POLL_ATTEMPTS', 4),
+        'ig_poll_delay_ms' => (int) env('META_IG_CONTAINER_POLL_DELAY_MS', 1500),
+        'system_user_token' => env('META_SYSTEM_USER_TOKEN'),
+        'expected_instagram_id' => env('META_EXPECTED_INSTAGRAM_ID', '17841450537336710'),
+        'expected_page_id' => env('META_EXPECTED_PAGE_ID'),
+    ],
 
 ];

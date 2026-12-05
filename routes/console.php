@@ -12,3 +12,4 @@ Schedule::command('teachers:subscriptions-expire')->hourly();
 Schedule::command('tests:finalize-expired')->everyMinute()->withoutOverlapping();
 Schedule::command('announcements:publish-scheduled')->everyMinute()->withoutOverlapping();
 Schedule::command('phase7f:process-scheduled')->everyMinute()->withoutOverlapping();
+Schedule::command('social-studio:dispatch-scheduled')->everyMinute()->withoutOverlapping();

@@ -532,6 +532,36 @@ Route::prefix('admin/auth')->group(function () {
             Route::delete('/{id}', [TutorialController::class, 'destroy'])->whereNumber('id')->middleware('permission:tutorials.delete');
         });
 
+        Route::prefix('social-studio')->group(function () {
+            Route::get('/posts', [\App\Http\Controllers\SocialMediaStudioController::class, 'index'])->middleware('permission:social-studio.view');
+            Route::get('/posts/{id}', [\App\Http\Controllers\SocialMediaStudioController::class, 'show'])->whereNumber('id')->middleware('permission:social-studio.view');
+            Route::post('/posts', [\App\Http\Controllers\SocialMediaStudioController::class, 'store'])->middleware('permission:social-studio.create');
+            Route::put('/posts/{id}', [\App\Http\Controllers\SocialMediaStudioController::class, 'update'])->whereNumber('id')->middleware('permission:social-studio.update');
+            Route::post('/posts/{id}/submit', [\App\Http\Controllers\SocialMediaStudioController::class, 'submitForApproval'])->whereNumber('id')->middleware('permission:social-studio.create,social-studio.update');
+            Route::post('/posts/{id}/approve', [\App\Http\Controllers\SocialMediaStudioController::class, 'approve'])->whereNumber('id')->middleware('permission:social-studio.approve');
+            Route::post('/posts/{id}/reject', [\App\Http\Controllers\SocialMediaStudioController::class, 'reject'])->whereNumber('id')->middleware('permission:social-studio.approve');
+            Route::post('/posts/{id}/schedule', [\App\Http\Controllers\SocialMediaStudioController::class, 'schedule'])->whereNumber('id')->middleware('permission:social-studio.schedule,social-studio.publish');
+            Route::post('/posts/{id}/reschedule', [\App\Http\Controllers\SocialMediaStudioController::class, 'reschedule'])->whereNumber('id')->middleware('permission:social-studio.schedule,social-studio.publish');
+            Route::post('/posts/{id}/cancel', [\App\Http\Controllers\SocialMediaStudioController::class, 'cancel'])->whereNumber('id')->middleware('permission:social-studio.schedule,social-studio.publish');
+            Route::post('/posts/{id}/publications/{publicationId}/retry', [\App\Http\Controllers\SocialMediaStudioController::class, 'retryPublication'])->whereNumber(['id', 'publicationId'])->middleware('permission:social-studio.publish,social-studio.schedule');
+            Route::post('/posts/{id}/publications/{publicationId}/reconcile', [\App\Http\Controllers\SocialMediaStudioController::class, 'reconcilePublication'])->whereNumber(['id', 'publicationId'])->middleware('permission:social-studio.publish,social-studio.schedule');
+            Route::get('/templates', [\App\Http\Controllers\SocialMediaStudioController::class, 'templates'])->middleware('permission:social-studio.view');
+            Route::get('/templates/{id}', [\App\Http\Controllers\SocialMediaStudioController::class, 'showTemplate'])->whereNumber('id')->middleware('permission:social-studio.view');
+            Route::get('/question-filters', [\App\Http\Controllers\SocialMediaStudioController::class, 'questionFilters'])->middleware('permission:social-studio.view');
+            Route::get('/questions', [\App\Http\Controllers\SocialMediaStudioController::class, 'questions'])->middleware('permission:social-studio.view');
+            Route::get('/questions/{id}', [\App\Http\Controllers\SocialMediaStudioController::class, 'showQuestion'])->whereNumber('id')->middleware('permission:social-studio.view');
+            Route::post('/media/presign', [\App\Http\Controllers\SocialMediaStudioController::class, 'presignMedia'])->middleware('permission:social-studio.create,social-studio.update');
+            Route::get('/media/image-proxy', [\App\Http\Controllers\SocialMediaStudioController::class, 'imageProxy'])->middleware('permission:social-studio.view');
+            Route::get('/accounts', [\App\Http\Controllers\SocialMediaStudioController::class, 'accounts'])->middleware('permission:social-studio.view,social-studio.accounts.manage');
+            Route::post('/accounts/meta/system-user/sync', [\App\Http\Controllers\SocialMediaStudioController::class, 'syncSystemUser'])->middleware('permission:social-studio.accounts.manage');
+            Route::post('/accounts/meta/oauth/start', [\App\Http\Controllers\SocialMediaStudioController::class, 'startMetaOAuth'])->middleware('permission:social-studio.accounts.manage');
+            Route::get('/accounts/meta/oauth/callback', [\App\Http\Controllers\SocialMediaStudioController::class, 'handleMetaOAuthCallback'])->middleware('permission:social-studio.accounts.manage');
+            Route::get('/accounts/meta/oauth/sessions/{sessionId}', [\App\Http\Controllers\SocialMediaStudioController::class, 'getMetaOAuthSession'])->whereNumber('sessionId')->middleware('permission:social-studio.accounts.manage');
+            Route::post('/accounts/meta/connect', [\App\Http\Controllers\SocialMediaStudioController::class, 'connectMetaAccounts'])->middleware('permission:social-studio.accounts.manage');
+            Route::post('/accounts/{id}/verify', [\App\Http\Controllers\SocialMediaStudioController::class, 'verifyAccount'])->whereNumber('id')->middleware('permission:social-studio.accounts.manage');
+            Route::post('/accounts/{id}/disconnect', [\App\Http\Controllers\SocialMediaStudioController::class, 'disconnectAccount'])->whereNumber('id')->middleware('permission:social-studio.accounts.manage');
+        });
+
         Route::prefix('tutorial-categories')->group(function () {
             Route::get('/', [TutorialCategoryController::class, 'index'])->middleware('permission:tutorial-categories.view');
             Route::get('/active', [TutorialCategoryController::class, 'active'])->middleware('permission:tutorials.view,tutorial-categories.view');
