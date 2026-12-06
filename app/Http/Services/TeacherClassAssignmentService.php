@@ -13,6 +13,7 @@ use App\Models\TeacherClassSubmissionAttachment;
 use App\Models\TeacherProfile;
 use App\Models\WebUser;
 use App\Models\WebUserNotification;
+use App\Support\DateTimeBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Response;
@@ -389,7 +390,7 @@ class TeacherClassAssignmentService
             $this->resourceService->abortJson(422, 'invalid_due_date', 'Due date must be after the scheduled publish date.');
         }
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         $resetDueReminder = $dueAt !== null
             && ($assignment->due_at === null || !$dueAt->equalTo($assignment->due_at))
             && $dueAt->greaterThan($now->addHours(24));
@@ -475,7 +476,7 @@ class TeacherClassAssignmentService
             $this->resourceService->abortJson(422, 'invalid_status_transition', 'Only draft or scheduled assignments can be published.');
         }
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         if ($assignment->due_at && $assignment->due_at->lessThanOrEqualTo($now)) {
             $this->resourceService->abortJson(422, 'due_date_in_past', 'Update the due date into the future before publishing.');
         }
@@ -512,7 +513,7 @@ class TeacherClassAssignmentService
 
         $assignment->update([
             'status' => TeacherClassAssignment::STATUS_CLOSED,
-            'closed_at' => CarbonImmutable::now('Asia/Karachi'),
+            'closed_at' => DateTimeBoundary::appNow(),
         ]);
 
         $this->notifyTargetedStudents(
@@ -539,7 +540,7 @@ class TeacherClassAssignmentService
             ? $this->parseNullableKarachiDateTime($newDueAt, 'due_at')
             : $assignment->due_at;
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         if ($newDueAt !== null && trim($newDueAt) !== '' && $parsedDueAt && $parsedDueAt->lessThanOrEqualTo($now)) {
             $this->resourceService->abortJson(422, 'invalid_due_date', 'New due date must be in the future when reopening.');
         }
@@ -572,7 +573,7 @@ class TeacherClassAssignmentService
 
         $assignment->update([
             'status' => TeacherClassAssignment::STATUS_ARCHIVED,
-            'archived_at' => CarbonImmutable::now('Asia/Karachi'),
+            'archived_at' => DateTimeBoundary::appNow(),
         ]);
 
         return $this->getAssignmentDetail($profile, $class->id, $assignment->id);
@@ -801,7 +802,7 @@ class TeacherClassAssignmentService
      */
     public function processScheduledAndReminders(): array
     {
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         $publishedCount = 0;
 
         $duePublish = TeacherClassAssignment::query()
@@ -937,7 +938,7 @@ class TeacherClassAssignmentService
             return 'closed';
         }
 
-        if ($assignment->due_at && CarbonImmutable::now('Asia/Karachi')->greaterThan($assignment->due_at)) {
+        if ($assignment->due_at && DateTimeBoundary::appNow()->greaterThan($assignment->due_at)) {
             return 'overdue';
         }
 
@@ -959,7 +960,7 @@ class TeacherClassAssignmentService
 
     public function dispatchPublishedNotifications(TeacherClassAssignment $assignment): void
     {
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         $targetStudentIds = $this->resolveTargetStudentIdsForNotification($assignment);
 
         // If recipient rows exist with null notified_at, notify them idempotently.
@@ -1173,7 +1174,7 @@ class TeacherClassAssignmentService
 
     private function resolveCreateLifecycle(string $action, array $payload): array
     {
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         $dueAt = $this->parseNullableKarachiDateTime($payload['due_at'] ?? null, 'due_at');
         $scheduledAt = $this->parseNullableKarachiDateTime($payload['scheduled_publish_at'] ?? null, 'scheduled_publish_at');
 
@@ -1204,7 +1205,7 @@ class TeacherClassAssignmentService
         }
 
         try {
-            return CarbonImmutable::parse((string) $value, 'Asia/Karachi')->setTimezone('Asia/Karachi');
+            return DateTimeBoundary::toAppPersistenceImmutable((string) $value, DateTimeBoundary::BUSINESS_TIMEZONE);
         } catch (\Throwable) {
             $this->resourceService->abortJson(422, 'invalid_datetime', "Invalid date/time provided for {$field}.");
         }
@@ -1272,7 +1273,7 @@ class TeacherClassAssignmentService
             ->whereNotIn('student_web_user_id', $desiredIds)
             ->delete();
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         foreach ($recipientsData as $r) {
             try {
                 TeacherClassAssignmentRecipient::firstOrCreate(

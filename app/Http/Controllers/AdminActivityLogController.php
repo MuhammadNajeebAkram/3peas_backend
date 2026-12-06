@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminActivityLog;
+use App\Support\DateTimeBoundary;
 use Illuminate\Http\Request;
 
 class AdminActivityLogController extends Controller
@@ -31,8 +32,12 @@ class AdminActivityLogController extends Controller
                 ->where('admin_user_id', $adminUserId)
                 ->when($validated['module'] ?? null, fn ($query, $module) => $query->where('module', $module))
                 ->when($validated['action'] ?? null, fn ($query, $action) => $query->where('action', $action))
-                ->when($validated['date_from'] ?? null, fn ($query, $dateFrom) => $query->whereDate('created_at', '>=', $dateFrom))
-                ->when($validated['date_to'] ?? null, fn ($query, $dateTo) => $query->whereDate('created_at', '<=', $dateTo))
+                ->tap(fn ($query) => DateTimeBoundary::applyBusinessDateRange(
+                    $query,
+                    'created_at',
+                    $validated['date_from'] ?? null,
+                    $validated['date_to'] ?? null
+                ))
                 ->latest('created_at')
                 ->paginate($validated['per_page'] ?? 10);
 

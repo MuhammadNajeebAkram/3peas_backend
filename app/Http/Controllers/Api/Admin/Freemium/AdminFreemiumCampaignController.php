@@ -10,6 +10,7 @@ use App\Http\Services\Freemium\Exceptions\CampaignDeletionRestrictedException;
 use App\Http\Services\Freemium\Exceptions\InvalidCampaignTransitionException;
 use App\Http\Services\Freemium\FreemiumCampaignLifecycleService;
 use App\Models\Freemium\FreemiumCampaign;
+use App\Support\DateTimeBoundary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -38,13 +39,18 @@ class AdminFreemiumCampaignController extends Controller
             $query->where('name', 'like', "%{$search}%");
         }
 
-        if ($request->filled('start_date')) {
-            $query->whereDate('start_at', '>=', $request->input('start_date'));
-        }
-
-        if ($request->filled('end_date')) {
-            $query->whereDate('end_at', '<=', $request->input('end_date'));
-        }
+        DateTimeBoundary::applyUtcColumnBusinessDateRange(
+            $query,
+            'start_at',
+            $request->filled('start_date') ? $request->input('start_date') : null,
+            null
+        );
+        DateTimeBoundary::applyUtcColumnBusinessDateRange(
+            $query,
+            'end_at',
+            null,
+            $request->filled('end_date') ? $request->input('end_date') : null
+        );
 
         $perPage = min((int) $request->input('per_page', 15), 100);
         $campaigns = $query->orderBy('priority', 'asc')

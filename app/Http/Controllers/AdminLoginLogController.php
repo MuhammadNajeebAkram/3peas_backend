@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminLoginLog;
+use App\Support\DateTimeBoundary;
 use Illuminate\Http\Request;
 
 class AdminLoginLogController extends Controller
@@ -24,8 +25,12 @@ class AdminLoginLogController extends Controller
                 ->when($validated['user_id'] ?? null, fn ($query, $userId) => $query->where('user_id', $userId))
                 ->when($validated['email'] ?? null, fn ($query, $email) => $query->where('email', 'like', '%' . $email . '%'))
                 ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-                ->when($validated['date_from'] ?? null, fn ($query, $dateFrom) => $query->whereDate('login_at', '>=', $dateFrom))
-                ->when($validated['date_to'] ?? null, fn ($query, $dateTo) => $query->whereDate('login_at', '<=', $dateTo))
+                ->tap(fn ($query) => DateTimeBoundary::applyBusinessDateRange(
+                    $query,
+                    'login_at',
+                    $validated['date_from'] ?? null,
+                    $validated['date_to'] ?? null
+                ))
                 ->latest('login_at')
                 ->paginate($validated['per_page'] ?? 25);
 

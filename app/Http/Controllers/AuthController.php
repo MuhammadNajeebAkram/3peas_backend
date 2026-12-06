@@ -11,6 +11,7 @@ use Tymon\JWTAuth\Facades\JWTAuth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Auth\Events\Registered;
 use App\Models\WebUserProfile;
+use App\Support\DateTimeBoundary;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -189,10 +190,11 @@ public function registerWebUser(Request $request)
                 ], 404);
             }
 
+            $businessToday = DateTimeBoundary::businessToday();
             $sessionTbl = DB::table('study_session_tbl')
                 ->where('id', $session_id)
-                ->whereDate('start_date', '<=',  Carbon::today())
-                ->whereDate('end_date', '>=',  Carbon::today())               
+                ->where('start_date', '<=', $businessToday)
+                ->where('end_date', '>=', $businessToday)
                 ->first();
 
             if (!$sessionTbl) {

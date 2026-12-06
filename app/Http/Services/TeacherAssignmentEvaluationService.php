@@ -12,6 +12,7 @@ use App\Models\TeacherClassEnrollment;
 use App\Models\TeacherProfile;
 use App\Models\WebUser;
 use App\Models\WebUserNotification;
+use App\Support\DateTimeBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -97,7 +98,7 @@ class TeacherAssignmentEvaluationService
                 ->lockForUpdate()
                 ->first();
 
-            $now = CarbonImmutable::now('Asia/Karachi');
+            $now = DateTimeBoundary::appNow();
             $maxMarks = $assignment->max_marks !== null ? round((float) $assignment->max_marks, 2) : null;
 
             $prevStatus = $eval?->status;
@@ -416,7 +417,7 @@ class TeacherAssignmentEvaluationService
             'previous_feedback' => $prevFeedback,
             'new_feedback' => $newFeedback,
             'reason' => $reason,
-            'created_at' => CarbonImmutable::now('Asia/Karachi'),
+            'created_at' => DateTimeBoundary::appNow(),
         ]);
     }
 
@@ -476,7 +477,7 @@ class TeacherAssignmentEvaluationService
         string $type,
         int $actorWebUserId
     ): void {
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         if ($type === WebUserNotification::TYPE_ASSIGNMENT_EVALUATION_RELEASED) {
             $claimed = TeacherClassAssignmentEvaluation::query()
                 ->where('id', $evaluation->id)

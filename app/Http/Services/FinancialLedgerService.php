@@ -8,6 +8,7 @@ use App\Models\FinancialTransaction;
 use App\Models\PaymentAccount;
 use App\Models\SubscriptionPaymentRequest;
 use App\Models\TeacherSettlement;
+use App\Support\DateTimeBoundary;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -335,13 +336,12 @@ class FinancialLedgerService
             $query->where('transaction_type', $filters['type']);
         }
 
-        if (! empty($filters['start_date'])) {
-            $query->whereDate('transaction_date', '>=', $filters['start_date']);
-        }
-
-        if (! empty($filters['end_date'])) {
-            $query->whereDate('transaction_date', '<=', $filters['end_date']);
-        }
+        DateTimeBoundary::applyBusinessDateRange(
+            $query,
+            'transaction_date',
+            $filters['start_date'] ?? null,
+            $filters['end_date'] ?? null
+        );
 
         if (! empty($filters['search'])) {
             $search = $filters['search'];

@@ -12,6 +12,7 @@ use App\Models\TeacherClassEnrollment;
 use App\Models\TeacherClassSubmissionAttachment;
 use App\Models\WebUser;
 use App\Models\WebUserNotification;
+use App\Support\DateTimeBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Response;
@@ -233,7 +234,7 @@ class StudentClassAssignmentService
         $assignment = $this->resolveTargetedPublishedAssignmentForStudent($student, $assignmentId, true);
         $this->assertAssignmentOpenForWork($assignment);
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         if ($assignment->due_at !== null && $now->greaterThan($assignment->due_at) && $assignment->late_policy === TeacherClassAssignment::LATE_BLOCK) {
             $this->resourceService->abortJson(
                 422,
@@ -321,7 +322,7 @@ class StudentClassAssignmentService
         $assignment = $this->resolveTargetedPublishedAssignmentForStudent($student, $assignmentId, true);
         $this->assertAssignmentOpenForWork($assignment);
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         $isLate = $assignment->due_at !== null && $now->greaterThan($assignment->due_at);
 
         if ($isLate && $assignment->late_policy === TeacherClassAssignment::LATE_BLOCK) {

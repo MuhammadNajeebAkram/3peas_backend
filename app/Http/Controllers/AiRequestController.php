@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AiModel;
 use App\Models\AiRequest;
+use App\Support\DateTimeBoundary;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -33,12 +34,12 @@ class AiRequestController extends Controller
                 $query->where($field, $filters[$field]);
             }
         }
-        if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
-        }
-        if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
-        }
+        DateTimeBoundary::applyBusinessDateRange(
+            $query,
+            'created_at',
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
+        );
         // Large payloads are available only through the detail endpoint.
         $columns = array_diff((new AiRequest)->getFillable(), ['metadata', 'request_parameters', 'response_payload']);
         $query->select(array_merge(['id', 'created_at', 'updated_at'], array_values($columns)));

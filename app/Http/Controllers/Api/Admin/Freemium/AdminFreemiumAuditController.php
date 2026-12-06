@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin\Freemium;
 
 use App\Http\Controllers\Controller;
 use App\Models\Freemium\FreemiumAuditLog;
+use App\Support\DateTimeBoundary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,13 +32,12 @@ class AdminFreemiumAuditController extends Controller
             $query->where('action', $request->input('action'));
         }
 
-        if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->input('date_from'));
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->input('date_to'));
-        }
+        DateTimeBoundary::applyBusinessDateRange(
+            $query,
+            'created_at',
+            $request->filled('date_from') ? $request->input('date_from') : null,
+            $request->filled('date_to') ? $request->input('date_to') : null
+        );
 
         $perPage = min((int) $request->input('per_page', 25), 100);
         $logs = $query->orderBy('created_at', 'desc')

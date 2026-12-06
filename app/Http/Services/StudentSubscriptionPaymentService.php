@@ -10,6 +10,7 @@ use App\Models\SubscriptionPaymentRequest;
 use App\Models\TeacherProfile;
 use App\Models\UserSubscription;
 use App\Models\WebUser;
+use App\Support\DateTimeBoundary;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
@@ -20,9 +21,10 @@ class StudentSubscriptionPaymentService
 {
     public function offerings(): array
     {
-        return OfferedProgram::query()->where('is_active', true)->whereHas('offeredClass', function ($query) {
+        $businessToday = DateTimeBoundary::businessToday();
+        return OfferedProgram::query()->where('is_active', true)->whereHas('offeredClass', function ($query) use ($businessToday) {
             $query->where('is_active', true)->where('is_free', false)
-                ->where(fn ($q) => $q->whereNull('session_end')->orWhereDate('session_end', '>=', today()));
+                ->where(fn ($q) => $q->whereNull('session_end')->orWhere('session_end', '>=', $businessToday));
         })->with('offeredClass')->orderBy('display_order')->get()->map(fn ($program) => [
             'id' => $program->id,
             'slug' => $program->slug,
@@ -211,8 +213,12 @@ class StudentSubscriptionPaymentService
             ->when($filters['offered_program_id'] ?? null, fn ($q, $value) => $q->where('offered_program_id', $value))
             ->when($filters['payment_method'] ?? null, fn ($q, $value) => $q->where('payment_method', $value))
             ->when($filters['reference'] ?? null, fn ($q, $value) => $q->where(fn ($w) => $w->where('receipt_number', $value)->orWhere('transaction_id', $value)))
-            ->when($filters['date_from'] ?? null, fn ($q, $value) => $q->whereDate('created_at', '>=', $value))
-            ->when($filters['date_to'] ?? null, fn ($q, $value) => $q->whereDate('created_at', '<=', $value))
+            ->tap(fn ($q) => DateTimeBoundary::applyBusinessDateRange(
+                $q,
+                'created_at',
+                $filters['date_from'] ?? null,
+                $filters['date_to'] ?? null
+            ))
             ->latest('id');
     }
 
@@ -221,7 +227,7 @@ class StudentSubscriptionPaymentService
         $program = OfferedProgram::with('offeredClass')->whereKey($id)->firstOrFail();
         $status = $forApproval ? 409 : 422;
         abort_unless($program->is_active && $program->offeredClass?->is_active && !$program->offeredClass?->is_free, $status, 'This program is unavailable.');
-        abort_if($program->offeredClass->session_end && $program->offeredClass->session_end < today()->toDateString(), $status, 'This program has ended.');
+        abort_if($program->offeredClass->session_end && $program->offeredClass->session_end < DateTimeBoundary::businessToday(), $status, 'This program has ended.');
         return $program;
     }
 
@@ -249,6 +255,6 @@ class StudentSubscriptionPaymentService
     private function assertNoOpenOrActiveSubscription(int $studentId, int $programId): void
     {
         abort_if(SubscriptionPaymentRequest::where('user_id', $studentId)->where('offered_program_id', $programId)->where('status', 'pending')->exists(), 409, 'A payment request is already pending for this offering.');
-        abort_if(UserSubscription::where('user_id', $studentId)->where('offered_program_id', $programId)->where('status', 'active')->where(fn ($q) => $q->whereNull('expires_at')->orWhereDate('expires_at', '>=', today()))->exists(), 409, 'You already have an active subscription.');
+        abort_if(UserSubscription::where('user_id', $studentId)->where('offered_program_id', $programId)->where('status', 'active')->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', DateTimeBoundary::businessToday()))->exists(), 409, 'You already have an active subscription.');
     }
 }

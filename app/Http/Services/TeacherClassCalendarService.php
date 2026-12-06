@@ -11,6 +11,7 @@ use App\Models\TeacherClassTestRecipient;
 use App\Models\TeacherProfile;
 use App\Models\WebUser;
 use App\Models\WebUserNotification;
+use App\Support\DateTimeBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
@@ -48,9 +49,9 @@ class TeacherClassCalendarService
             $items = array_values(array_filter($items, fn (array $item) => $item['event_type'] === $eventType));
         }
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $todayStart = DateTimeBoundary::appNow()->setTimezone(DateTimeBoundary::BUSINESS_TIMEZONE)->startOfDay();
         $upcoming = array_values(array_slice(
-            array_filter($items, fn (array $item) => CarbonImmutable::parse($item['starts_at'], 'Asia/Karachi')->greaterThanOrEqualTo($now->startOfDay())),
+            array_filter($items, fn (array $item) => CarbonImmutable::parse($item['starts_at'])->greaterThanOrEqualTo($todayStart)),
             0,
             10
         ));
@@ -203,7 +204,7 @@ class TeacherClassCalendarService
             $nextStatus = $event->status;
         }
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         $startsChanged = !$startsAt->equalTo($event->starts_at);
         $nextReminderMinutes = array_key_exists('reminder_minutes_before', $payload)
             ? ($payload['reminder_minutes_before'] !== null && $payload['reminder_minutes_before'] !== '' ? (int) $payload['reminder_minutes_before'] : null)
@@ -348,9 +349,9 @@ class TeacherClassCalendarService
             $items = array_values(array_filter($items, fn (array $item) => $item['event_type'] === $eventType));
         }
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $todayStart = DateTimeBoundary::appNow()->setTimezone(DateTimeBoundary::BUSINESS_TIMEZONE)->startOfDay();
         $upcoming = array_values(array_slice(
-            array_filter($items, fn (array $item) => CarbonImmutable::parse($item['starts_at'], 'Asia/Karachi')->greaterThanOrEqualTo($now->startOfDay())),
+            array_filter($items, fn (array $item) => CarbonImmutable::parse($item['starts_at'])->greaterThanOrEqualTo($todayStart)),
             0,
             12
         ));
@@ -405,7 +406,7 @@ class TeacherClassCalendarService
 
     public function processReminders(): int
     {
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         $events = TeacherClassCalendarEvent::query()
             ->where('status', TeacherClassCalendarEvent::STATUS_PUBLISHED)
             ->whereNotNull('reminder_minutes_before')
@@ -458,7 +459,7 @@ class TeacherClassCalendarService
 
     private function dispatchPublishedEventNotifications(TeacherClassCalendarEvent $event): void
     {
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         $claimed = TeacherClassCalendarEvent::query()
             ->where('id', $event->id)
             ->whereNull('notified_published_at')
@@ -696,19 +697,23 @@ class TeacherClassCalendarService
      */
     private function resolveRange(array $filters): array
     {
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $nowKarachi = DateTimeBoundary::appNow()->setTimezone(DateTimeBoundary::BUSINESS_TIMEZONE);
+        $appTz = config('app.timezone', 'UTC') ?: 'UTC';
         if (!empty($filters['from']) || !empty($filters['to'])) {
-            $from = !empty($filters['from'])
-                ? $this->parseRequiredKarachiDateTime($filters['from'], 'from')->startOfDay()
-                : $now->startOfMonth()->subDays(7);
-            $to = !empty($filters['to'])
-                ? $this->parseRequiredKarachiDateTime($filters['to'], 'to')->endOfDay()
-                : $from->addDays(42)->endOfDay();
+            $fromKarachi = !empty($filters['from'])
+                ? CarbonImmutable::parse((string) $filters['from'], DateTimeBoundary::BUSINESS_TIMEZONE)->setTimezone(DateTimeBoundary::BUSINESS_TIMEZONE)->startOfDay()
+                : $nowKarachi->startOfMonth()->subDays(7);
+            $toKarachi = !empty($filters['to'])
+                ? CarbonImmutable::parse((string) $filters['to'], DateTimeBoundary::BUSINESS_TIMEZONE)->setTimezone(DateTimeBoundary::BUSINESS_TIMEZONE)->endOfDay()
+                : $fromKarachi->addDays(42)->endOfDay();
 
-            return [$from, $to];
+            return [$fromKarachi->setTimezone($appTz), $toKarachi->setTimezone($appTz)];
         }
 
-        return [$now->startOfMonth()->subDays(7), $now->endOfMonth()->addDays(7)->endOfDay()];
+        return [
+            $nowKarachi->startOfMonth()->subDays(7)->setTimezone($appTz),
+            $nowKarachi->endOfMonth()->addDays(7)->endOfDay()->setTimezone($appTz),
+        ];
     }
 
     private function parseRequiredKarachiDateTime(mixed $value, string $field): CarbonImmutable
@@ -718,7 +723,7 @@ class TeacherClassCalendarService
         }
 
         try {
-            return CarbonImmutable::parse((string) $value, 'Asia/Karachi')->setTimezone('Asia/Karachi');
+            return DateTimeBoundary::toAppPersistenceImmutable((string) $value, DateTimeBoundary::BUSINESS_TIMEZONE);
         } catch (\Throwable) {
             $this->resourceService->abortJson(422, 'invalid_datetime', "Invalid date/time provided for {$field}.");
         }

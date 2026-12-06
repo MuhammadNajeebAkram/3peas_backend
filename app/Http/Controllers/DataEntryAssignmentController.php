@@ -6,6 +6,7 @@ use App\Models\AdminActivityLog;
 use App\Models\DataEntryAssignment;
 use App\Models\DataEntryAssignmentItem;
 use App\Models\DataEntryAssignmentPayment;
+use App\Support\DateTimeBoundary;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -216,8 +217,12 @@ class DataEntryAssignmentController extends Controller
                 ->when($validated['module_type'] ?? null, fn ($query, $moduleType) => $query->where('module_type', $moduleType))
                 ->when($validated['payment_type'] ?? null, fn ($query, $paymentType) => $query->where('payment_type', $paymentType))
                 ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-                ->when($validated['date_from'] ?? null, fn ($query, $dateFrom) => $query->whereDate('created_at', '>=', $dateFrom))
-                ->when($validated['date_to'] ?? null, fn ($query, $dateTo) => $query->whereDate('created_at', '<=', $dateTo))
+                ->tap(fn ($query) => DateTimeBoundary::applyBusinessDateRange(
+                    $query,
+                    'created_at',
+                    $validated['date_from'] ?? null,
+                    $validated['date_to'] ?? null
+                ))
                 ->latest()
                 ->paginate($validated['per_page'] ?? 25);
 

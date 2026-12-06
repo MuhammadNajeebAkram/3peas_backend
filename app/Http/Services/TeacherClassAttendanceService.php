@@ -10,6 +10,7 @@ use App\Models\TeacherClassEnrollment;
 use App\Models\TeacherProfile;
 use App\Models\WebUser;
 use App\Models\WebUserNotification;
+use App\Support\DateTimeBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -124,7 +125,7 @@ class TeacherClassAttendanceService
         }
         $initialRecords = array_values($initialByStudent);
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
 
         try {
             $session = DB::transaction(function () use ($class, $profile, $payload, $sessionDate, $startTime, $endTime, $slotKey, $activeEnrollments, $initialRecords, $now) {
@@ -343,7 +344,7 @@ class TeacherClassAttendanceService
         $reason = isset($payload['reason']) && trim((string) $payload['reason']) !== ''
             ? trim((string) $payload['reason'])
             : null;
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
 
         $entries = [];
         if (!empty($payload['bulk_status'])) {
@@ -476,7 +477,7 @@ class TeacherClassAttendanceService
             return $this->showSession($profile, $class->id, $session->id);
         }
 
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
         DB::transaction(function () use ($session, $profile, $now) {
             $lockedSession = TeacherClassAttendanceSession::query()
                 ->where('id', $session->id)
@@ -559,7 +560,7 @@ class TeacherClassAttendanceService
                 'A reason (at least 2 characters) is required to reopen a finalized attendance session.'
             );
         }
-        $now = CarbonImmutable::now('Asia/Karachi');
+        $now = DateTimeBoundary::appNow();
 
         DB::transaction(function () use ($session, $profile, $cleanReason, $now) {
             $session->update([
