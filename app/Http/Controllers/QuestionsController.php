@@ -1800,6 +1800,8 @@ class QuestionsController extends Controller
 
     public function bulkImportQuestions(Request $request)
     {
+        @set_time_limit(300);
+
         $validationRules = [
             'questions' => ['required', 'array', 'min:1', 'max:2000'],
             'book_id' => ['nullable', 'integer', 'exists:book_tbl,id'],

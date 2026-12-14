@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -76,10 +77,10 @@ class SocialMediaStudioService
         ])->findOrFail($id);
     }
 
-    public function listTemplates(): Collection
+    public function listTemplates(bool $includeInactive = false): Collection
     {
         return SocialPostTemplate::query()
-            ->where('is_active', true)
+            ->when(!$includeInactive, fn ($q) => $q->where('is_active', true))
             ->orderBy('id')
             ->get();
     }
@@ -87,6 +88,156 @@ class SocialMediaStudioService
     public function getTemplate(int $id): SocialPostTemplate
     {
         return SocialPostTemplate::where('is_active', true)->findOrFail($id);
+    }
+
+    public function templateValidationRules(?int $ignoreId = null): array
+    {
+        $requiredOrSometimes = $ignoreId ? 'sometimes' : 'required';
+
+        return [
+            'name' => [$requiredOrSometimes, 'string', 'max:120'],
+            'code' => [
+                'nullable',
+                'string',
+                'max:64',
+                Rule::unique('social_post_templates', 'code')->ignore($ignoreId),
+            ],
+            'format' => [$requiredOrSometimes, Rule::in(SocialPostTemplate::FORMATS)],
+            'aspect_ratio' => [$requiredOrSometimes, 'string', 'max:16'],
+            'width' => [$requiredOrSometimes, 'integer', 'min:320', 'max:4096'],
+            'height' => [$requiredOrSometimes, 'integer', 'min:320', 'max:4096'],
+            'theme_config' => ['nullable', 'array'],
+            'theme_config.background_image_url' => ['nullable', 'url', 'max:500'],
+            'theme_config.background_s3_key' => ['nullable', 'string', 'max:500'],
+            'theme_config.backgroundColor' => ['nullable', 'string', 'max:32'],
+            'theme_config.accentColor' => ['nullable', 'string', 'max:32'],
+            'theme_config.textColor' => ['nullable', 'string', 'max:32'],
+            'theme_config.mutedColor' => ['nullable', 'string', 'max:32'],
+            'theme_config.cardColor' => ['nullable', 'string', 'max:32'],
+            'theme_config.paddingTop' => ['nullable', 'integer', 'min:0', 'max:600'],
+            'theme_config.paddingRight' => ['nullable', 'integer', 'min:0', 'max:600'],
+            'theme_config.paddingBottom' => ['nullable', 'integer', 'min:0', 'max:600'],
+            'theme_config.paddingLeft' => ['nullable', 'integer', 'min:0', 'max:600'],
+            'theme_config.showHeader' => ['nullable', 'boolean'],
+            'theme_config.showFooter' => ['nullable', 'boolean'],
+            'theme_config.showTopic' => ['nullable', 'boolean'],
+            'layout_schema' => ['nullable', 'array'],
+            'layout_schema.attributes' => ['nullable', 'array', 'max:20'],
+            'layout_schema.attributes.*.key' => ['required_with:layout_schema.attributes', 'string', 'max:48'],
+            'layout_schema.attributes.*.label' => ['nullable', 'string', 'max:64'],
+            'layout_schema.attributes.*.enabled' => ['required_with:layout_schema.attributes', 'boolean'],
+            'layout_schema.attributes.*.x' => ['required_with:layout_schema.attributes', 'numeric', 'min:0', 'max:100'],
+            'layout_schema.attributes.*.y' => ['required_with:layout_schema.attributes', 'numeric', 'min:0', 'max:100'],
+            'layout_schema.attributes.*.width' => ['nullable', 'numeric', 'min:5', 'max:100'],
+            'layout_schema.attributes.*.fontSize' => ['nullable', 'integer', 'min:12', 'max:64'],
+            'layout_schema.attributes.*.fontFamily' => ['nullable', 'string', 'max:120'],
+            'layout_schema.attributes.*.fontStyle' => ['nullable', 'string', 'in:normal,medium,semibold,bold,extrabold,italic,bold_italic,uppercase,underline'],
+            'layout_schema.attributes.*.align' => ['nullable', 'string', 'in:left,center,right,justify'],
+            'layout_schema.attributes.*.style' => ['nullable', 'string', 'in:pill,text'],
+            'layout_schema.attributes.*.textColor' => ['nullable', 'string', 'max:32'],
+            'layout_schema.attributes.*.bgColor' => ['nullable', 'string', 'max:32'],
+            'layout_schema.questionBox' => ['nullable', 'array'],
+            'layout_schema.questionBox.enabled' => ['required_with:layout_schema.questionBox', 'boolean'],
+            'layout_schema.questionBox.x' => ['required_with:layout_schema.questionBox', 'numeric', 'min:0', 'max:100'],
+            'layout_schema.questionBox.y' => ['required_with:layout_schema.questionBox', 'numeric', 'min:0', 'max:100'],
+            'layout_schema.questionBox.width' => ['required_with:layout_schema.questionBox', 'numeric', 'min:15', 'max:100'],
+            'layout_schema.questionBox.fontSize' => ['nullable', 'integer', 'min:14', 'max:64'],
+            'layout_schema.questionBox.fontFamily' => ['nullable', 'string', 'max:120'],
+            'layout_schema.questionBox.fontStyle' => ['nullable', 'string', 'in:normal,medium,semibold,bold,extrabold,italic,bold_italic,uppercase,underline'],
+            'layout_schema.questionBox.align' => ['nullable', 'string', 'in:left,center,right,justify'],
+            'layout_schema.optionsBox' => ['nullable', 'array'],
+            'layout_schema.optionsBox.enabled' => ['required_with:layout_schema.optionsBox', 'boolean'],
+            'layout_schema.optionsBox.x' => ['required_with:layout_schema.optionsBox', 'numeric', 'min:0', 'max:100'],
+            'layout_schema.optionsBox.y' => ['required_with:layout_schema.optionsBox', 'numeric', 'min:0', 'max:100'],
+            'layout_schema.optionsBox.width' => ['required_with:layout_schema.optionsBox', 'numeric', 'min:15', 'max:100'],
+            'layout_schema.optionsBox.fontSize' => ['nullable', 'integer', 'min:14', 'max:64'],
+            'layout_schema.optionsBox.fontFamily' => ['nullable', 'string', 'max:120'],
+            'layout_schema.optionsBox.fontStyle' => ['nullable', 'string', 'in:normal,medium,semibold,bold,extrabold,italic,bold_italic,uppercase,underline'],
+            'layout_schema.optionsBox.align' => ['nullable', 'string', 'in:left,center,right,justify'],
+            'layout_schema.optionsBox.columns' => ['nullable', 'string', 'in:auto,1,2'],
+            'layout_schema.optionsBox.stackBelowQuestion' => ['nullable', 'boolean'],
+            'layout_schema.optionsBox.stackGap' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'layout_schema.textBoxes' => ['nullable', 'array', 'max:10'],
+            'layout_schema.textBoxes.*.id' => ['required_with:layout_schema.textBoxes', 'string', 'max:64'],
+            'layout_schema.textBoxes.*.text' => ['required_with:layout_schema.textBoxes', 'string', 'max:1000'],
+            'layout_schema.textBoxes.*.x' => ['required_with:layout_schema.textBoxes', 'numeric', 'min:0', 'max:100'],
+            'layout_schema.textBoxes.*.y' => ['required_with:layout_schema.textBoxes', 'numeric', 'min:0', 'max:100'],
+            'layout_schema.textBoxes.*.width' => ['required_with:layout_schema.textBoxes', 'numeric', 'min:10', 'max:100'],
+            'layout_schema.textBoxes.*.fontSize' => ['nullable', 'integer', 'min:12', 'max:72'],
+            'layout_schema.textBoxes.*.fontFamily' => ['nullable', 'string', 'max:120'],
+            'layout_schema.textBoxes.*.fontStyle' => ['nullable', 'string', 'in:normal,medium,semibold,bold,extrabold,italic,bold_italic,uppercase,underline'],
+            'layout_schema.textBoxes.*.style' => ['nullable', 'string', 'in:pill,text'],
+            'layout_schema.textBoxes.*.align' => ['nullable', 'string', 'in:left,center,right,justify'],
+            'layout_schema.textBoxes.*.textColor' => ['nullable', 'string', 'max:32'],
+            'layout_schema.textBoxes.*.bgColor' => ['nullable', 'string', 'max:32'],
+            'is_active' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    public function createTemplate(array $data): SocialPostTemplate
+    {
+        $code = !empty($data['code'])
+            ? Str::slug($data['code'], '_')
+            : Str::slug($data['name'], '_') . '_' . strtolower(Str::random(4));
+
+        if (SocialPostTemplate::where('code', $code)->exists()) {
+            $code .= '_' . strtolower(Str::random(4));
+        }
+
+        return SocialPostTemplate::create([
+            'name' => trim($data['name']),
+            'code' => substr($code, 0, 64),
+            'format' => $data['format'],
+            'aspect_ratio' => trim($data['aspect_ratio']),
+            'width' => (int) $data['width'],
+            'height' => (int) $data['height'],
+            'theme_config' => $data['theme_config'] ?? [],
+            'layout_schema' => $data['layout_schema'] ?? [],
+            'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : true,
+        ]);
+    }
+
+    public function updateTemplate(int $id, array $data): SocialPostTemplate
+    {
+        $template = SocialPostTemplate::findOrFail($id);
+
+        $updates = [];
+        foreach (['name', 'format', 'aspect_ratio'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $updates[$field] = trim((string) $data[$field]);
+            }
+        }
+        if (!empty($data['code'])) {
+            $updates['code'] = substr(Str::slug($data['code'], '_'), 0, 64);
+        }
+        if (array_key_exists('width', $data)) {
+            $updates['width'] = (int) $data['width'];
+        }
+        if (array_key_exists('height', $data)) {
+            $updates['height'] = (int) $data['height'];
+        }
+        if (array_key_exists('theme_config', $data)) {
+            $updates['theme_config'] = array_merge($template->theme_config ?? [], $data['theme_config'] ?? []);
+        }
+        if (array_key_exists('layout_schema', $data)) {
+            $updates['layout_schema'] = array_merge($template->layout_schema ?? [], $data['layout_schema'] ?? []);
+        }
+        if (array_key_exists('is_active', $data)) {
+            $updates['is_active'] = (bool) $data['is_active'];
+        }
+
+        $template->update($updates);
+
+        return $template->fresh();
+    }
+
+    public function toggleTemplate(int $id): SocialPostTemplate
+    {
+        $template = SocialPostTemplate::findOrFail($id);
+        $template->is_active = !$template->is_active;
+        $template->save();
+
+        return $template;
     }
 
     public function getQuestionFilters(): array
@@ -133,8 +284,10 @@ class SocialMediaStudioService
     {
         $hasBoards = Schema::hasTable('curriculum_board_tbl');
         $hasSlo = Schema::hasTable('slo_topic_tbl') && Schema::hasColumn('exam_question_tbl', 'slo_topic_id');
+        $hasSloCog = $hasSlo && Schema::hasColumn('slo_topic_tbl', 'cognitive_level');
         $hasPresTypes = Schema::hasTable('question_presentation_type_tbl');
         $hasScenarioGroups = Schema::hasTable('question_scenario_groups_tbl');
+        $hasCogDomain = Schema::hasTable('cognitive_domain_tbl') && Schema::hasColumn('exam_question_tbl', 'cognitive_domain');
 
         $query = DB::table('exam_question_tbl as q')
             ->leftJoin('book_unit_topic_tbl as topics', 'q.topic_id', '=', 'topics.id')
@@ -149,6 +302,9 @@ class SocialMediaStudioService
 
         if ($hasBoards) {
             $query->leftJoin('curriculum_board_tbl as boards', 'books.curriculum_board_id', '=', 'boards.id');
+        }
+        if ($hasCogDomain) {
+            $query->leftJoin('cognitive_domain_tbl as cog', 'q.cognitive_domain', '=', 'cog.id');
         }
         if ($hasPresTypes) {
             $query->leftJoin('question_presentation_type_tbl as ptypes', 'q.question_presentation_type_id', '=', 'ptypes.id');
@@ -200,6 +356,9 @@ class SocialMediaStudioService
             $hasSlo ? 'q.slo_topic_id' : DB::raw('NULL as slo_topic_id'),
             $hasSlo ? 'slo.slo_code' : DB::raw('NULL as slo_code'),
             $hasSlo ? 'slo.slo_title' : DB::raw('NULL as slo_title'),
+            $hasSloCog ? 'slo.cognitive_level as slo_cognitive_level' : DB::raw('NULL as slo_cognitive_level'),
+            $hasCogDomain ? 'cog.name as cognitive_domain_name' : DB::raw('NULL as cognitive_domain_name'),
+            $hasCogDomain ? 'cog.short as cognitive_domain_short' : DB::raw('NULL as cognitive_domain_short'),
         ];
 
         $query->select($selects)
@@ -377,8 +536,10 @@ class SocialMediaStudioService
     {
         $hasBoards = Schema::hasTable('curriculum_board_tbl');
         $hasSlo = Schema::hasTable('slo_topic_tbl') && Schema::hasColumn('exam_question_tbl', 'slo_topic_id');
+        $hasSloCog = $hasSlo && Schema::hasColumn('slo_topic_tbl', 'cognitive_level');
         $hasPresTypes = Schema::hasTable('question_presentation_type_tbl');
         $hasScenarioGroups = Schema::hasTable('question_scenario_groups_tbl');
+        $hasCogDomain = Schema::hasTable('cognitive_domain_tbl') && Schema::hasColumn('exam_question_tbl', 'cognitive_domain');
 
         $query = DB::table('exam_question_tbl as q')
             ->leftJoin('book_unit_topic_tbl as topics', 'q.topic_id', '=', 'topics.id')
@@ -393,6 +554,9 @@ class SocialMediaStudioService
 
         if ($hasBoards) {
             $query->leftJoin('curriculum_board_tbl as boards', 'books.curriculum_board_id', '=', 'boards.id');
+        }
+        if ($hasCogDomain) {
+            $query->leftJoin('cognitive_domain_tbl as cog', 'q.cognitive_domain', '=', 'cog.id');
         }
         if ($hasPresTypes) {
             $query->leftJoin('question_presentation_type_tbl as ptypes', 'q.question_presentation_type_id', '=', 'ptypes.id');
@@ -444,6 +608,9 @@ class SocialMediaStudioService
             $hasSlo ? 'q.slo_topic_id' : DB::raw('NULL as slo_topic_id'),
             $hasSlo ? 'slo.slo_code' : DB::raw('NULL as slo_code'),
             $hasSlo ? 'slo.slo_title' : DB::raw('NULL as slo_title'),
+            $hasSloCog ? 'slo.cognitive_level as slo_cognitive_level' : DB::raw('NULL as slo_cognitive_level'),
+            $hasCogDomain ? 'cog.name as cognitive_domain_name' : DB::raw('NULL as cognitive_domain_name'),
+            $hasCogDomain ? 'cog.short as cognitive_domain_short' : DB::raw('NULL as cognitive_domain_short'),
         ])->where('q.id', $id)->first();
     }
 
@@ -511,6 +678,17 @@ class SocialMediaStudioService
                 'slo_topic_id' => $row->slo_topic_id ? (int) $row->slo_topic_id : null,
                 'slo_code' => $row->slo_code,
                 'slo_title' => $row->slo_title,
+                'cognitive_domain' => $row->cognitive_domain_name ?? ($row->slo_cognitive_level ? match ($row->slo_cognitive_level) {
+                    'K' => 'Knowledge',
+                    'U' => 'Understanding',
+                    'A' => 'Application',
+                    'P' => 'Problem Solving',
+                    default => $row->slo_cognitive_level,
+                } : null),
+                'cognitive_domain_short' => $row->cognitive_domain_short ?? ($row->slo_cognitive_level ?? null),
+                'difficulty' => $row->difficulty !== null ? (int) $row->difficulty : null,
+                'marks' => $row->marks !== null ? (float) $row->marks : null,
+                'presentation_type' => $presentationName,
             ],
         ];
     }

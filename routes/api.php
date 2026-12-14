@@ -547,6 +547,9 @@ Route::prefix('admin/auth')->group(function () {
             Route::post('/posts/{id}/publications/{publicationId}/reconcile', [\App\Http\Controllers\SocialMediaStudioController::class, 'reconcilePublication'])->whereNumber(['id', 'publicationId'])->middleware('permission:social-studio.publish,social-studio.schedule');
             Route::get('/templates', [\App\Http\Controllers\SocialMediaStudioController::class, 'templates'])->middleware('permission:social-studio.view');
             Route::get('/templates/{id}', [\App\Http\Controllers\SocialMediaStudioController::class, 'showTemplate'])->whereNumber('id')->middleware('permission:social-studio.view');
+            Route::post('/templates', [\App\Http\Controllers\SocialMediaStudioController::class, 'storeTemplate'])->middleware('permission:social-studio.create,social-studio.update');
+            Route::put('/templates/{id}', [\App\Http\Controllers\SocialMediaStudioController::class, 'updateTemplate'])->whereNumber('id')->middleware('permission:social-studio.update,social-studio.create');
+            Route::patch('/templates/{id}/toggle', [\App\Http\Controllers\SocialMediaStudioController::class, 'toggleTemplate'])->whereNumber('id')->middleware('permission:social-studio.update,social-studio.create');
             Route::get('/question-filters', [\App\Http\Controllers\SocialMediaStudioController::class, 'questionFilters'])->middleware('permission:social-studio.view');
             Route::get('/questions', [\App\Http\Controllers\SocialMediaStudioController::class, 'questions'])->middleware('permission:social-studio.view');
             Route::get('/questions/{id}', [\App\Http\Controllers\SocialMediaStudioController::class, 'showQuestion'])->whereNumber('id')->middleware('permission:social-studio.view');

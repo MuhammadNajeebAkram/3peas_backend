@@ -176,11 +176,11 @@ class SocialMediaStudioController extends Controller
         ]);
     }
 
-    public function templates()
+    public function templates(Request $request)
     {
         return response()->json([
             'success' => true,
-            'data' => $this->service->listTemplates(),
+            'data' => $this->service->listTemplates($request->boolean('include_inactive')),
         ]);
     }
 
@@ -189,6 +189,41 @@ class SocialMediaStudioController extends Controller
         return response()->json([
             'success' => true,
             'data' => $this->service->getTemplate($id),
+        ]);
+    }
+
+    public function storeTemplate(Request $request)
+    {
+        $validated = $request->validate($this->service->templateValidationRules());
+        $template = $this->service->createTemplate($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Social media template created.',
+            'data' => $template,
+        ], 201);
+    }
+
+    public function updateTemplate(Request $request, int $id)
+    {
+        $validated = $request->validate($this->service->templateValidationRules($id));
+        $template = $this->service->updateTemplate($id, $validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Social media template updated.',
+            'data' => $template,
+        ]);
+    }
+
+    public function toggleTemplate(int $id)
+    {
+        $template = $this->service->toggleTemplate($id);
+
+        return response()->json([
+            'success' => true,
+            'message' => $template->is_active ? 'Template activated.' : 'Template deactivated.',
+            'data' => $template,
         ]);
     }
 
@@ -237,28 +272,41 @@ class SocialMediaStudioController extends Controller
     {
         $validated = $request->validate([
             'fileName' => ['required', 'string', 'max:255'],
-            'contentType' => ['required', 'string', 'in:image/jpeg'],
+            'contentType' => ['required', 'string', 'in:image/jpeg,image/png'],
             'size' => ['required', 'integer', 'min:100', 'max:10485760'],
+            'purpose' => ['sometimes', 'string', 'in:post,template'],
         ]);
 
-        $extension = strtolower(pathinfo($validated['fileName'], PATHINFO_EXTENSION));
-        if (!in_array($extension, ['jpg', 'jpeg'], true)) {
+        $purpose = $validated['purpose'] ?? 'post';
+        $contentType = $validated['contentType'];
+        if ($purpose === 'post' && $contentType !== 'image/jpeg') {
             return response()->json([
                 'success' => false,
                 'message' => 'Only JPEG (.jpg/.jpeg) files are supported for social media slide exports.',
             ], 422);
         }
 
+        $extension = strtolower(pathinfo($validated['fileName'], PATHINFO_EXTENSION));
+        $allowedExt = $contentType === 'image/png' ? ['png'] : ['jpg', 'jpeg'];
+        if (!in_array($extension, $allowedExt, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'File extension does not match contentType.',
+            ], 422);
+        }
+
         $safeBase = Str::slug(pathinfo($validated['fileName'], PATHINFO_FILENAME) ?: 'social-slide');
         $generatedName = $safeBase . '-' . Str::random(10);
-        $directory = 'social-media/posts/' . date('Y') . '/' . date('m');
+        $baseDir = $purpose === 'template' ? 'social-media/templates/' : 'social-media/posts/';
+        $directory = $baseDir . date('Y') . '/' . date('m');
+        $uploadExt = $contentType === 'image/png' ? 'png' : 'jpg';
 
         $upload = $awsUploadService->getPresignedUploadUrl(
-            'jpg',
+            $uploadExt,
             $directory,
             $generatedName,
             5,
-            ['ContentType' => 'image/jpeg']
+            ['ContentType' => $contentType]
         );
 
         if (!$upload || empty($upload['public_url'])) {

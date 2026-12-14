@@ -16,6 +16,7 @@ class SocialPostItem extends Model
     public const SLIDE_EXPLANATION = 'explanation';
     public const SLIDE_SCENARIO = 'scenario';
     public const SLIDE_COVER = 'cover';
+    public const SLIDE_CUSTOM_MEDIA = 'custom_media';
 
     public const SLIDE_TYPES = [
         self::SLIDE_COVER,
@@ -25,6 +26,7 @@ class SocialPostItem extends Model
         self::SLIDE_CORRECT_ANSWER,
         self::SLIDE_ANSWER_REVEAL,
         self::SLIDE_EXPLANATION,
+        self::SLIDE_CUSTOM_MEDIA,
     ];
 
     protected $fillable = [
